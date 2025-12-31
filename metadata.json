@@ -1,0 +1,5 @@
+{
+  "name": "WeNote - WeChat Markdown Editor",
+  "description": "A polished WYSIWYG editor with Markdown shortcuts, image support, Gemini AI assistance, and one-click export to WeChat Official Account formatting.",
+  "requestFramePermissions": []
+}

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WeNote - WeChat Editor</title>
+    <script src="https://cdn.tailwindcss.com?plugins=typography"></script>
+    <style>
+      /* Custom Scrollbar - WebKit */
+      ::-webkit-scrollbar { width: 4px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+
+      /* Custom Scrollbar - Firefox */
+      * { scrollbar-width: thin; scrollbar-color: #e2e8f0 transparent; }
+      
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        color: #1a1a1a;
+        -webkit-font-smoothing: antialiased;
+        background-color: #fcfcfc;
+      }
+
+      .ProseMirror {
+        outline: none;
+        padding-bottom: 200px;
+        line-height: 1.7;
+      }
+      
+      .ProseMirror p.is-editor-empty:first-child::before {
+        content: attr(data-placeholder);
+        float: left;
+        color: #cbd5e1;
+        pointer-events: none;
+        height: 0;
+      }
+
+      /* Apple System Aesthetic: Thin and Precise */
+      .ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4 {
+        font-family: 'PingFang SC', -apple-system, sans-serif;
+        color: #000;
+        font-weight: 300; /* Light look, absolutely no bold */
+        line-height: 1.25;
+        letter-spacing: 0.02em;
+      }
+
+      .ProseMirror h1 { font-size: 2.25rem; margin-top: 2rem; margin-bottom: 0.5rem; }
+      .ProseMirror h2 { font-size: 1.75rem; margin-top: 1.5rem; margin-bottom: 0.4rem; }
+      .ProseMirror h3 { font-size: 1.25rem; margin-top: 1.25rem; margin-bottom: 0.3rem; }
+      .ProseMirror h4 { font-size: 1.1rem; margin-top: 1rem; margin-bottom: 0.2rem; }
+
+      .ProseMirror p { margin-bottom: 1rem; margin-top: 0; }
+      
+      .ProseMirror strong { color: #000; font-weight: 600; }
+
+      .ProseMirror blockquote {
+        border-left: 2px solid #000;
+        padding-left: 1.5rem;
+        color: #64748b;
+        margin: 1.5rem 0;
+        font-style: normal;
+        background: #f8fafc;
+        padding-top: 0.5rem;
+        padding-bottom: 0.5rem;
+      }
+      
+      .ProseMirror ul, .ProseMirror ol { padding-left: 1.5rem; margin-bottom: 1rem; }
+      .ProseMirror li { margin-bottom: 0.15rem; }
+
+      .ProseMirror img { margin: 1.5rem auto; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+      
+      .ProseMirror hr { border: 0; border-top: 1px solid #f1f5f9; margin: 2.5rem 0; }
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "@google/genai": "https://esm.sh/@google/genai@^1.33.0",
+    "lucide-react": "https://esm.sh/lucide-react@^0.561.0",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+    "react/": "https://esm.sh/react@^19.2.3/",
+    "react": "https://esm.sh/react@^19.2.3",
+    "@tiptap/react": "https://esm.sh/@tiptap/react@^3.13.0",
+    "@tiptap/extension-link": "https://esm.sh/@tiptap/extension-link@^3.13.0",
+    "@tiptap/starter-kit": "https://esm.sh/@tiptap/starter-kit@^3.13.0",
+    "@tiptap/extension-placeholder": "https://esm.sh/@tiptap/extension-placeholder@^3.13.0",
+    "@tiptap/extension-image": "https://esm.sh/@tiptap/extension-image@^3.13.0",
+    "html2canvas": "https://esm.sh/html2canvas@^1.4.1"
+  }
+}
+</script>
+</head>
+  <body class="bg-[#fcfcfc] text-slate-900 h-screen overflow-hidden">
+    <div id="root"></div>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>
