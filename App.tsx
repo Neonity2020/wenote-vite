@@ -4,12 +4,15 @@ import html2canvas from 'html2canvas';
 import EditorComponent from './components/Editor';
 import { Note, Folder as FolderType } from './types';
 import { convertToWeChatHtml } from './utils/wechatStyle';
-import { polishText, generateTitle } from './services/geminiService';
+import { polishText as geminiPolishText, generateTitle as geminiGenerateTitle } from './services/geminiService';
+import { polishText as deepseekPolishText, generateTitle as deepseekGenerateTitle } from './services/deepseekService';
 
 const NOTES_KEY = 'wenote_data';
 const FOLDERS_KEY = 'wenote_folders';
 const PROMPT_STORAGE_KEY = 'wenote_polish_prompt';
 const API_KEY_STORAGE_KEY = 'wenote_api_key';
+const DEEPSEEK_API_KEY_STORAGE_KEY = 'wenote_deepseek_api_key';
+const AI_PROVIDER_KEY = 'wenote_ai_provider';
 
 const DEFAULT_INSTRUCTION = `You are a professional editor for WeChat Official Accounts (微信公众号). 
 Please polish the following text to make it more engaging, fluent, and suitable for a Chinese social media audience. 
@@ -38,7 +41,10 @@ const App: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [polishInstruction, setPolishInstruction] = useState(DEFAULT_INSTRUCTION);
   const [apiKeyInput, setApiKeyInput] = useState("");
+  const [deepseekApiKeyInput, setDeepseekApiKeyInput] = useState("");
+  const [aiProvider, setAiProvider] = useState<'gemini' | 'deepseek'>('gemini');
   const [showApiKey, setShowApiKey] = useState(false);
+  const [showDeepseekApiKey, setShowDeepseekApiKey] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({ x: 0, y: 0, visible: false, type: 'note', targetId: '' });
   
   // Renaming state
@@ -54,8 +60,12 @@ const App: React.FC = () => {
     const savedNotes = localStorage.getItem(NOTES_KEY);
     const savedFolders = localStorage.getItem(FOLDERS_KEY);
     const savedApiKey = localStorage.getItem(API_KEY_STORAGE_KEY);
-    
+    const savedDeepseekKey = localStorage.getItem(DEEPSEEK_API_KEY_STORAGE_KEY);
+    const savedProvider = localStorage.getItem(AI_PROVIDER_KEY) as 'gemini' | 'deepseek' | null;
+
     if (savedApiKey) setApiKeyInput(savedApiKey);
+    if (savedDeepseekKey) setDeepseekApiKeyInput(savedDeepseekKey);
+    if (savedProvider) setAiProvider(savedProvider);
 
     if (savedFolders) {
       try { setFolders(JSON.parse(savedFolders)); } catch (e) { console.error(e); }
@@ -278,23 +288,38 @@ const App: React.FC = () => {
   };
 
   const saveApiKey = () => {
-    const key = apiKeyInput.trim();
-    if (key) {
-      localStorage.setItem(API_KEY_STORAGE_KEY, key);
-      showToast("API Key saved locally.");
+    // Save both keys
+    const geminiKey = apiKeyInput.trim();
+    const deepseekKey = deepseekApiKeyInput.trim();
+
+    if (geminiKey) {
+      localStorage.setItem(API_KEY_STORAGE_KEY, geminiKey);
     } else {
       localStorage.removeItem(API_KEY_STORAGE_KEY);
-      showToast("API Key removed.");
     }
+
+    if (deepseekKey) {
+      localStorage.setItem(DEEPSEEK_API_KEY_STORAGE_KEY, deepseekKey);
+    } else {
+      localStorage.removeItem(DEEPSEEK_API_KEY_STORAGE_KEY);
+    }
+
+    // Save provider choice
+    localStorage.setItem(AI_PROVIDER_KEY, aiProvider);
+
+    showToast("Settings saved locally.");
     setIsSettingsOpen(false);
   };
 
   const runPolish = async () => {
     if (!activeNote || !activeNote.content) return;
-    const key = localStorage.getItem(API_KEY_STORAGE_KEY);
-    if (!key && !process.env.API_KEY) {
+
+    // Check API key based on selected provider
+    const storageKey = aiProvider === 'gemini' ? API_KEY_STORAGE_KEY : DEEPSEEK_API_KEY_STORAGE_KEY;
+    const key = localStorage.getItem(storageKey);
+    if (!key) {
       setIsSettingsOpen(true);
-      showToast("Please configure API Key first.");
+      showToast(`Please configure ${aiProvider === 'gemini' ? 'Gemini' : 'DeepSeek'} API Key first.`);
       return;
     }
 
@@ -305,13 +330,17 @@ const App: React.FC = () => {
       tempDiv.innerHTML = activeNote.content;
       const text = tempDiv.innerText;
       if (text.length < 5) { showToast("Content too short."); setIsPolishing(false); return; }
-      
+
+      // Use the appropriate service based on provider
+      const polishText = aiProvider === 'gemini' ? geminiPolishText : deepseekPolishText;
+      const generateTitle = aiProvider === 'gemini' ? geminiGenerateTitle : deepseekGenerateTitle;
+
       const polished = await polishText(text, polishInstruction);
       const newTitle = await generateTitle(polished);
-      
+
       const newContent = `${activeNote.content} <p><br></p><hr style="border: 0; border-top: 1px solid #eee; margin: 40px 0;"><p><strong>✨ AI Refined Version:</strong></p><p>${polished.replace(/\n/g, '<br>')}</p>`;
-      
-      setNotes(prev => prev.map(n => 
+
+      setNotes(prev => prev.map(n =>
         n.id === activeNoteId ? { ...n, content: newContent, title: newTitle, hasCustomTitle: true } : n
       ));
       showToast("Polished!");
@@ -567,12 +596,12 @@ const App: React.FC = () => {
 
         <div className="p-4 border-t border-slate-800">
            <div className="flex items-center gap-3 p-3 bg-slate-800/50 rounded-xl relative group">
-              <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs text-white font-bold">W</div>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs text-white font-bold ${aiProvider === 'deepseek' ? 'bg-blue-600' : 'bg-slate-700'}`}>W</div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-bold text-white truncate">Pro Writer</p>
-                <p className="text-[10px] text-slate-500">Gemini 3.0 Active</p>
+                <p className="text-[10px] text-slate-500">{aiProvider === 'deepseek' ? 'DeepSeek' : 'Gemini 3.0'} Active</p>
               </div>
-              <button 
+              <button
                 onClick={() => setIsSettingsOpen(true)}
                 className="p-1.5 hover:bg-slate-700 rounded-lg text-slate-400 hover:text-white transition-all opacity-0 group-hover:opacity-100"
                 title="API Settings"
@@ -658,30 +687,50 @@ const App: React.FC = () => {
                 <ShieldAlert className="text-amber-500 shrink-0" size={20} />
                 <div className="text-[11px] text-amber-900 leading-relaxed">
                   <p className="font-black uppercase tracking-widest mb-1">Security Notice</p>
-                  Your API Key is stored <span className="font-bold underline">locally</span> in your browser's persistent memory. It is never sent to our servers and is only used to communicate directly with Google's Gemini API endpoints.
+                  Your API Keys are stored <span className="font-bold underline">locally</span> in your browser's persistent memory. They are never sent to our servers and are only used to communicate directly with the AI provider's API endpoints.
                 </div>
               </div>
 
+              {/* AI Provider Selection */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 px-1">AI Provider</label>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setAiProvider('gemini')}
+                    className={`flex-1 py-3 px-4 rounded-xl text-xs font-bold transition-all ${aiProvider === 'gemini' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                  >
+                    Gemini
+                  </button>
+                  <button
+                    onClick={() => setAiProvider('deepseek')}
+                    className={`flex-1 py-3 px-4 rounded-xl text-xs font-bold transition-all ${aiProvider === 'deepseek' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                  >
+                    DeepSeek
+                  </button>
+                </div>
+              </div>
+
+              {/* Gemini API Key */}
               <div className="space-y-2">
                 <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 px-1">Gemini API Key</label>
                 <div className="relative">
-                  <input 
+                  <input
                     type={showApiKey ? "text" : "password"}
-                    placeholder="Enter your API Key..."
+                    placeholder="Enter your Gemini API Key..."
                     className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-4 pl-5 pr-12 text-sm focus:outline-none focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 transition-all font-mono"
                     value={apiKeyInput}
                     onChange={(e) => setApiKeyInput(e.target.value)}
                   />
-                  <button 
+                  <button
                     onClick={() => setShowApiKey(!showApiKey)}
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-900 transition-colors"
                   >
                     {showApiKey ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
-                <a 
-                  href="https://aistudio.google.com/app/apikey" 
-                  target="_blank" 
+                <a
+                  href="https://aistudio.google.com/app/apikey"
+                  target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-[10px] font-bold text-blue-600 hover:underline px-1"
                 >
@@ -689,14 +738,51 @@ const App: React.FC = () => {
                 </a>
               </div>
 
+              {/* DeepSeek API Key */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 px-1">DeepSeek API Key</label>
+                <div className="relative">
+                  <input
+                    type={showDeepseekApiKey ? "text" : "password"}
+                    placeholder="Enter your DeepSeek API Key..."
+                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-4 pl-5 pr-12 text-sm focus:outline-none focus:ring-4 focus:ring-blue-600/5 focus:border-blue-600 transition-all font-mono"
+                    value={deepseekApiKeyInput}
+                    onChange={(e) => setDeepseekApiKeyInput(e.target.value)}
+                  />
+                  <button
+                    onClick={() => setShowDeepseekApiKey(!showDeepseekApiKey)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-900 transition-colors"
+                  >
+                    {showDeepseekApiKey ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+                <a
+                  href="https://platform.deepseek.com/api_keys"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-[10px] font-bold text-blue-600 hover:underline px-1"
+                >
+                  Get API key from DeepSeek Platform <ExternalLink size={10} />
+                </a>
+              </div>
+
               <div className="flex gap-3 pt-2">
-                <button 
-                  onClick={() => { setApiKeyInput(""); localStorage.removeItem(API_KEY_STORAGE_KEY); showToast("Key cleared."); }}
+                <button
+                  onClick={() => {
+                    if (aiProvider === 'gemini') {
+                      setApiKeyInput("");
+                      localStorage.removeItem(API_KEY_STORAGE_KEY);
+                    } else {
+                      setDeepseekApiKeyInput("");
+                      localStorage.removeItem(DEEPSEEK_API_KEY_STORAGE_KEY);
+                    }
+                    showToast("Key cleared.");
+                  }}
                   className="flex-1 py-4 px-6 rounded-2xl text-[10px] font-black uppercase tracking-widest text-slate-400 hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-200"
                 >
-                  Clear Key
+                  Clear {aiProvider === 'gemini' ? 'Gemini' : 'DeepSeek'} Key
                 </button>
-                <button 
+                <button
                   onClick={saveApiKey}
                   className="flex-[2] py-4 px-6 rounded-2xl text-[10px] font-black uppercase tracking-widest bg-slate-900 text-white hover:bg-black shadow-xl shadow-slate-900/20 active:scale-95 transition-all"
                 >
